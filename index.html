@@ -142,7 +142,7 @@ function load(start,end){
   end   = end!==undefined ? end : document.getElementById('end').value;
   apiGet({action:'data',start:start||'',end:end||''})
     .then(function(res){ DATA=res; afterLoad(); showLoading(false); })
-    .catch(function(e){ showLoading(false); document.getElementById('kpis').innerHTML='<div class="kpi err">Gagal memuat: '+esc(e.message)+'</div>'; });
+    .catch(function(e){ showLoading(false); document.getElementById('kpis').innerHTML='<div class="kpi err" style="grid-column:1/-1">Gagal memuat: '+esc(e.message)+fetchHelp(e)+'</div>'; });
 }
 
 // ---------- KONEKSI KE API APPS SCRIPT ----------
@@ -155,6 +155,17 @@ function unwrap(r){
       if(!j.ok){ if(String(j.error).indexOf('KUNCI_SALAH')===0) openSettings(j.error.replace('KUNCI_SALAH: ','')); throw new Error(j.error); }
       return j.data;
     });
+}
+// Penjelasan jika browser tidak bisa menghubungi Apps Script (biasanya salah deploy)
+function fetchHelp(e){
+  if(!/fetch|NetworkError|Load failed/i.test(e&&e.message||'')) return '';
+  var u=apiUrl(); if(!u) return '';
+  var test=u+(u.indexOf('?')<0?'?':'&')+'action=ping';
+  return '<div style="color:var(--ink);font-size:13px;margin-top:8px;line-height:1.6">Website tidak bisa menghubungi Apps Script. Cek:<br>'+
+    '1. Buka <a href="'+esc(test)+'" target="_blank" rel="noopener">tes API ini</a>. Harus muncul teks <code>{"ok":true,...}</code>. '+
+    'Jika muncul halaman login Google: deployment belum <b>Who has access: Anyone</b>. Jika muncul tampilan dashboard: Code.gs baru belum ter-deploy.<br>'+
+    '2. Setelah mengganti Code.gs, wajib <b>Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy</b>.<br>'+
+    '3. URL harus berakhiran <b>/exec</b> (bukan /dev, bukan link editor script).</div>';
 }
 function apiGet(params){
   var url=apiUrl();
@@ -179,7 +190,7 @@ function openSettings(msg){
 function closeSettings(){ document.getElementById('settings').style.display='none'; }
 function saveSettings(){
   var u=document.getElementById('setUrl').value.trim(), k=document.getElementById('setKey').value;
-  if(u && !/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){ document.getElementById('setMsg').textContent='URL harus diawali https://script.google.com/'; return; }
+  if(u && !/^https:\/\/script\.google(usercontent)?\.com\/.*\/exec(\?.*)?$/.test(u)){ document.getElementById('setMsg').textContent='URL harus diawali https://script.google.com/macros/s/ dan berakhiran /exec (bukan /dev atau link editor).'; return; }
   if(u) localStorage.setItem('ra_api_url',u); else localStorage.removeItem('ra_api_url');
   if(k) localStorage.setItem('ra_api_key',k); else localStorage.removeItem('ra_api_key');
   closeSettings(); load('','');
